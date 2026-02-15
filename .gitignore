@@ -1,0 +1,3 @@
+code/results/*
+__pycache__/*
+.venv/*
