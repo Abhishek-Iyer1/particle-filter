@@ -53,10 +53,10 @@ def visualize_timestep_debug(
 
     artists = []
     if n_old > 0:
-        scat_old = plt.scatter(x_locs[:n_old], y_locs[:n_old], c='r', marker='o', s=1.0)
+        scat_old = plt.scatter(x_locs[:n_old], y_locs[:n_old], c='r', marker='o', s=10.0)
         artists.append(scat_old)
     if n_new > 0:
-        scat_new = plt.scatter(x_locs[n_old:], y_locs[n_old:], c='tab:green', marker='o', s=2.0)
+        scat_new = plt.scatter(x_locs[n_old:], y_locs[n_old:], c='tab:green', marker='o', s=10.0)
         artists.append(scat_new)
 
     ax = plt.gca()
@@ -169,8 +169,14 @@ def init_particles_freespace(num_particles, occupancy_map, total_particles) -> n
     X_bar_init = np.hstack((pos0_vals[:, 1, None], pos0_vals[:, 0, None], theta0_vals, w0_vals))
     return X_bar_init
 
-    # return np.repeat(np.array([[3950, 4000, 3*np.pi/2, 1]]), num_particles, axis=0)
-    
+    return np.repeat(np.array([[3950, 4000, 3*np.pi/2, 1]]), num_particles, axis=0)
+
+    # Particles in true location with some noise
+    # pos_vals = np.random.uniform([4000, 3900], [4200, 4100], (num_particles, 2))
+    # theta_vals = np.random.uniform(np.pi-0.05, np.pi+0.05, (num_particles, 1))
+    # w_vals = np.ones((num_particles, 1), dtype=np.float64) / total_particles
+    # return np.hstack((pos_vals, theta_vals, w_vals))
+
     # True particle location
     # return np.repeat(np.array([[4100, 4000, np.pi, 1]]), num_particles, axis=0)
 
@@ -237,8 +243,8 @@ if __name__ == '__main__':
         time_stamp = meas_vals[-1]
 
         #ignore pure odometry measurements for (faster debugging)
-        if ((time_stamp <= 0.0) | (meas_type == "O")):
-            continue
+        # if ((time_stamp <= 0.0) | (meas_type == "O")):
+        #     continue
 
         if (meas_type == "L"):
             # [x, y, theta] coordinates of laser in odometry frame
@@ -295,10 +301,11 @@ if __name__ == '__main__':
         """
         RESAMPLING
         """
-        new_particles_percentage = 0.1
+        new_particles_percentage = 0
         X_bar_resampled = resampler.low_variance_sampler(X_bar, new_particles_percentage=new_particles_percentage)
         X_bar_new_particles = init_particles_freespace(X_bar.shape[0] - X_bar_resampled.shape[0], occupancy_map, total_particles=X_bar.shape[0])
         X_bar = np.vstack((X_bar_resampled, X_bar_new_particles))
+        # X_bar = X_bar_resampled
 
         if args.visualize:
             subsampled = sensor_model.subsample_ranges(z_t) if (meas_type == "L") else None
@@ -312,5 +319,5 @@ if __name__ == '__main__':
                 subsampled_ranges=subsampled,
                 raycast_debug=rays,
                 particle_theta=best_particle[2],
-                new_particle_count=X_bar_new_particles.shape[0],
+                new_particle_count= X_bar_new_particles.shape[0],
             )

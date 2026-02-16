@@ -24,25 +24,28 @@ class SensorModel:
         TODO : Tune Sensor Model parameters here
         The original numbers are for reference but HAVE TO be tuned.
         """
-        self._z_hit = 0.35
-        self._z_short = 0.25
-        self._z_max = 0.1
-        self._z_rand = 25
+        self._z_hit = 2.5
+        self._z_short = 0.6
+        self._z_max = 0.705
+        self._z_rand = 700
 
-        self._sigma_hit = 200
-        self._lambda_short = 0.5
+        self._sigma_hit = 25
+        self._lambda_short = 0.005
 
         # Used in p_max and p_rand, optionally in ray casting
         self._max_range = 1000
 
-        # Laser is ~25cm forward of the robot center (see data/README.txt)
+        # Laser is 25cm forward of the robot center (see data/README.txt)
         self._laser_offset_cm = 25.0
 
         # Used for thresholding obstacles of the occupancy map
         self._min_probability = 0.35
 
         # Used in sampling angles in ray casting
-        self._subsampling = 1
+        self._subsampling = 5
+
+        # If True, show debug plot in evaluate()
+        self._debug_plot = False
 
         # Build a lookup map based on the subsampling rate
         self.range_samples = 100
@@ -60,6 +63,39 @@ class SensorModel:
 
         self.occupancy_map = occupancy_map
 
+    def get_p_hit(self, z_true: np.ndarray, z: np.ndarray) -> np.ndarray:
+        z_true_b, z_b = np.broadcast_arrays(z_true, z)
+        sigma = float(self._sigma_hit)
+        return (1.0 / (sigma * np.sqrt(2.0 * np.pi))) * np.exp(
+            -0.5 * ((z_b - z_true_b) ** 2 / (sigma**2))
+        )
+
+    def get_p_max(self, z: np.ndarray) -> np.ndarray:
+        z_arr = np.asarray(z)
+        return (z_arr >= 0.99 * self._max_range).astype(np.float32)
+
+    def get_p_rand(self, z: np.ndarray) -> np.ndarray:
+        z_arr = np.asarray(z)
+        max_bool = z_arr >= 0.99 * self._max_range
+        p_rand = np.zeros_like(z_arr, dtype=np.float32)
+        p_rand[~max_bool] = 1.0 / float(self._max_range)
+        return p_rand
+
+    def get_p_short(self, z_true: np.ndarray, z: np.ndarray) -> np.ndarray:
+        z_true_b, z_b = np.broadcast_arrays(z_true, z)
+        p_short = np.zeros_like(z_true_b, dtype=np.float32)
+        mask = z_b < z_true_b
+        lam = float(self._lambda_short)
+        p_short[mask] = lam * np.exp(-(lam * z_b[mask]))
+        return p_short
+
+    def get_p_mix(self, z_true: np.ndarray, z: np.ndarray) -> np.ndarray:
+        p_hit = self.get_p_hit(z_true, z)
+        p_short = self.get_p_short(z_true, z)
+        p_max = self.get_p_max(z)
+        p_rand = self.get_p_rand(z)
+        return self._z_hit * p_hit + self._z_max * p_max + self._z_rand * p_rand + self._z_short * p_short
+
     def evaluate(self, z_true: np.ndarray, z_sampled: np.ndarray) -> np.ndarray:
         """
         Evaluate probabilities p(zt | xt, m) by comparing true raycasts in the map with the sensor readings using the sensor model
@@ -69,28 +105,25 @@ class SensorModel:
         :param z_sampled: (subsampled_range_size)
         """
 
-        z_sampled = np.expand_dims(z_sampled, axis=0) # 1, subsampled_range_size
+        z_sampled = np.expand_dims(z_sampled, axis=0)  # (1, subsampled_range_size)
+        p_mix = self.get_p_mix(z_true, z_sampled)
 
-        # Random probability is uniform, so 1 / max_range
-        p_rand = 1 / self._max_range
+        # Debug plot (first particle, first beam) showing p_mix(z | z_true)
+        # if self._debug_plot:
+        # self.display_probabilities(float(z_true[0, 0]))
 
-        # Range readings that are close to max range should have a higher probability
-        max_bool = np.abs(z_sampled - self._max_range) < 100
-        p_max = np.zeros_like(z_sampled)
-        p_max[max_bool] = 1 / 100
-
-        # Gaussian probability of the true range readings, with mean at the true reading and std dev of sigma_hit
-        p_hit = (1 / (self._sigma_hit * np.sqrt(2*np.pi))) * np.exp(-((z_sampled - z_true)**2 / (2*self._sigma_hit**2)))
-
-        # Exponential distribution for short readings, with rate parameter lambda_short, truncated at the true reading
-        z_less_than_true = (z_sampled < z_true)
-        p_short = np.zeros_like(z_true)
-        z_sampled_repeated = np.repeat(z_sampled, z_true.shape[0], axis=0)
-        p_short[z_less_than_true] = self._lambda_short * np.exp(-(self._lambda_short * z_sampled_repeated[z_less_than_true]))
-
-        # Combine the probabilities according to the mixture model
-        # TODO: Decide whether to multiply to avoid underflow
-        return np.prod(self._z_hit * p_hit + self._z_max * p_max + self._z_rand * p_rand + self._z_short * p_short, axis=-1)
+        return np.prod(p_mix, axis=-1)
+    
+    def display_probabilities(self, z_true: float) -> None:
+        """Plot p_mix(z | z_true) for z in [0, max_range]."""
+        z_vals = np.arange(0, int(self._max_range) + 1, dtype=np.float32)
+        p_mix = self.get_p_mix(float(z_true), z_vals)
+        plt.figure()
+        plt.plot(z_vals, p_mix)
+        plt.xlabel("z (cm)")
+        plt.ylabel("p_mix")
+        plt.title(f"Sensor model: p_mix(z | z_true={float(z_true):.1f})")
+        plt.show()
 
     def subsample_ranges(self, z_t1_arr: np.ndarray) -> np.ndarray:
         return z_t1_arr[:: self._subsampling]

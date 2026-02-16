@@ -27,10 +27,10 @@ class MotionModel:
         # self._alpha3 = 0.002
         # self._alpha4 = 0.005
 
-        self._alpha1 = 1e-5
-        self._alpha2 = 1e-5
-        self._alpha3 = 1e-5
-        self._alpha4 = 1e-5
+        self._alpha1 = 1e-4
+        self._alpha2 = 1e-4
+        self._alpha3 = 1e-2
+        self._alpha4 = 1e-2
         self.epsilon = 1e-5
 
     def update(self, u_t0:np.ndarray, u_t1:np.ndarray, X_bar:np.ndarray) -> np.ndarray :

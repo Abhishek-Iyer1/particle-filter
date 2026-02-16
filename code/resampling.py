@@ -66,5 +66,5 @@ class Resampling:
         indices = np.searchsorted(cdf, positions)
         # Create new set of particles and reset weights to uniform distribution
         X_bar_resampled = X_bar[indices]
-        X_bar_resampled[:, 3] = 1.0 / N
+        X_bar_resampled[:, 3] = 1.0 / X_bar_resampled.shape[0]
         return X_bar_resampled

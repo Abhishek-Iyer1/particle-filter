@@ -1,0 +1,83 @@
+{
+  "version": "0.2.0",
+  "inputs": [
+    {
+      "id": "numParticles",
+      "type": "promptString",
+      "description": "Number of particles (--num_particles)",
+      "default": "500"
+    },
+    {
+      "id": "outputDir",
+      "type": "promptString",
+      "description": "Output directory (--output)",
+      "default": "results"
+    },
+    {
+      "id": "mapPath",
+      "type": "promptString",
+      "description": "Path to map file (--path_to_map)",
+      "default": "../data/map/wean.dat"
+    },
+    {
+      "id": "logPath",
+      "type": "promptString",
+      "description": "Path to log file (--path_to_log)",
+      "default": "../data/log/robotdata1.log"
+    },
+    {
+      "id": "visualize",
+      "type": "pickString",
+      "description": "Enable visualization (--visualize)",
+      "options": ["true", "false"],
+      "default": "true"
+    }
+  ],
+  "configurations": [
+    {
+      "name": "Python: Current File",
+      "type": "python",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/code"
+    },
+    {
+      "name": "SLAM HW1: Run main.py (args prompt)",
+      "type": "python",
+      "request": "launch",
+      "program": "${workspaceFolder}/code/main.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/code",
+      "args": [
+        "--path_to_map",
+        "${input:mapPath}",
+        "--path_to_log",
+        "${input:logPath}",
+        "--output",
+        "${input:outputDir}",
+        "--num_particles",
+        "1000"
+      ]
+    },
+    {
+      "name": "SLAM HW1: Run main.py (args prompt + visualize)",
+      "type": "python",
+      "request": "launch",
+      "program": "${workspaceFolder}/code/main.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/code",
+      "args": [
+        "--path_to_map",
+        "${input:mapPath}",
+        "--path_to_log",
+        "${input:logPath}",
+        "--output",
+        "${input:outputDir}",
+        "--num_particles",
+        "1000",
+        "--visualize"
+      ]
+    }
+  ]
+}
